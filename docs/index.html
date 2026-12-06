@@ -133,6 +133,11 @@ ol.steps li::before{content:counter(s);flex:none;width:32px;height:32px;border-r
 .notice{padding:22px;border-color:rgba(242,184,75,.35);background:rgba(242,184,75,.07)}
 .notice h3{margin:0 0 8px;font-size:17px;color:var(--warning)}
 .notice p{margin:0;color:var(--soft)}
+.sha{padding:20px;margin-top:14px}
+.sha h3{margin:0 0 6px;font-size:16px}
+.sha p{margin:0;color:var(--muted);font-size:14px}
+.sha code{display:block;margin:12px 0 8px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid var(--border);font-size:12px;color:var(--soft);overflow-wrap:anywhere}
+.sha .sha-how{font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .member{padding:22px}
 .member b{display:block;font-size:17px;margin-bottom:4px}
 .member span{color:var(--muted);font-size:14px}
@@ -157,6 +162,7 @@ footer nav{display:flex;gap:18px}
       <li><a href="#screens" data-i18n="navScreens">Экраны</a></li>
       <li><a href="#install" data-i18n="navInstall">Установка</a></li>
       <li><a href="#team" data-i18n="navTeam">Команда</a></li>
+      <li><a href="demo/" data-i18n="navDemo">Демо</a></li>
       <li><a class="nav-status" href="monitor/"><i aria-hidden="true"></i><span data-i18n="navStatus">Статус</span></a></li>
     </ul>
     <div class="lang" role="group" aria-label="Язык / Тил">
@@ -177,7 +183,7 @@ footer nav{display:flex;gap:18px}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           <span data-i18n="download">Скачать для Android</span>
         </a>
-        <a class="btn btn-ghost" href="#how" data-i18n="howBtn">Как это работает</a>
+        <a class="btn btn-ghost" href="demo/" data-i18n="demoBtn">Смотреть демо</a>
       </div>
       <p class="dl-note" data-i18n="dlNote">APK · Android 8.0+ · бесплатный пилот · демо-версия</p>
     </div>
@@ -293,6 +299,12 @@ footer nav{display:flex;gap:18px}
             <h3 data-i18n="noteTitle">Это демо-версия</h3>
             <p data-i18n="noteBody">Пилот работает только по приглашениям. Сейчас все экраны работают на тестовых данных, а подключение к настоящему серверу появится позже.</p>
           </div>
+          <div class="glass sha">
+            <h3 data-i18n="shaTitle">Проверьте файл перед установкой</h3>
+            <p data-i18n="shaBody">Контрольная сумма SHA-256 должна совпасть с той, что у вас получилась. Так видно, что файл не подменили.</p>
+            <code id="sha256" data-i18n="shaPending">Появится вместе с файлом APK</code>
+            <p class="sha-how" data-i18n="shaHow">Windows: certutil -hashfile omnitunnel.apk SHA256</p>
+          </div>
         </div>
       </div>
     </div>
@@ -326,7 +338,7 @@ footer nav{display:flex;gap:18px}
 <script>
 const T = {
   ky: {
-    navModes:"Режимдер", navPrivacy:"Купуялык", navScreens:"Экрандар", navInstall:"Орнотуу", navTeam:"Команда", navStatus:"Абалы", footStatus:"Кызматтын абалы",
+    navModes:"Режимдер", navPrivacy:"Купуялык", navScreens:"Экрандар", navInstall:"Орнотуу", navTeam:"Команда", navStatus:"Абалы", navDemo:"Демо", demoBtn:"Демону көрүү", shaTitle:"Орнотуудан мурун файлды текшериңиз", shaBody:"SHA-256 текшерүү суммасы сиз алган сумма менен дал келиши керек. Ошондо файл алмаштырылбаганы көрүнөт.", shaPending:"APK файлы менен бирге пайда болот", shaHow:"Windows: certutil -hashfile omnitunnel.apk SHA256", footStatus:"Кызматтын абалы",
     badge:"Пилот · Бишкек · чакыруу менен",
     heroTitle:"Android үчүн <em>шифрленген туннель</em>",
     heroLead:"Биздин сервер аркылуу 30 мүнөткө кирүү алыңыз же өз WireGuard конфигиңизди туташтырыңыз — аккаунтсуз жана OmniTunnel серверине кайрылбастан.",

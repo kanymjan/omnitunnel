@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniTunnel — демо</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Ccircle cx='60' cy='60' r='52' stroke='%233B5BDB' stroke-width='8'/%3E%3Ccircle cx='66' cy='55' r='32' stroke='%238EA6FF' stroke-width='8'/%3E%3Ccircle cx='73' cy='50' r='11' fill='%23E0F2FE'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --base:#060A18; --text:#F2F5FF; --muted:#A8B3D1; --soft:#C9D3F2;
+  --accent:#3B5BDB; --accent-bright:#5B7CFA; --accent-light:#8EA6FF; --cyan:#7DD3FC;
+  --success:#34C38F; --success-text:#6EE7B7; --warning:#F2B84B; --danger:#F06A6A; --danger-text:#FCA5A5;
+  --glass:rgba(255,255,255,.07); --glass-strong:rgba(255,255,255,.11); --border:rgba(255,255,255,.14); --line:rgba(255,255,255,.08);
+  --display:'Unbounded',system-ui,sans-serif; --body:'Onest',system-ui,sans-serif;
+}
+/* В Unbounded нет букв ү, ө, ң — для кыргызского заголовки набираем Onest */
+html[lang="ky"]{--display:'Onest',system-ui,sans-serif}
+html[lang="ky"] h1,html[lang="ky"] .s-title,html[lang="ky"] .timer{font-weight:700;letter-spacing:-.3px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.5;overflow-x:hidden;min-height:100vh}
+a{color:var(--accent-light);text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.glow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.glow span{position:absolute;width:620px;height:620px;border-radius:50%;filter:blur(40px)}
+.glow span:nth-child(1){left:-220px;top:-220px;background:radial-gradient(circle,rgba(30,64,175,.5),transparent 65%)}
+.glow span:nth-child(2){right:-240px;bottom:-220px;background:radial-gradient(circle,rgba(67,56,202,.35),transparent 65%)}
+.wrap{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:0 20px}
+
+header{position:sticky;top:0;z-index:10;background:rgba(6,10,24,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.06)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:600;font-size:17px;color:var(--text)}
+.brand small{font-family:var(--body);font-weight:500;font-size:13px;color:var(--muted);padding-left:10px;border-left:1px solid var(--border)}
+.right{display:flex;align-items:center;gap:10px}
+.back{display:inline-flex;align-items:center;gap:4px;padding:6px 12px 6px 8px;border-radius:12px;border:1px solid var(--border);background:var(--glass);color:var(--soft);font-size:13.5px;font-weight:600}
+.back:hover{color:var(--text);border-color:var(--accent-light)}
+.back svg{width:16px;height:16px}
+.lang{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--glass);border:1px solid var(--border)}
+.lang button{border:0;background:none;padding:5px 11px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted)}
+.lang button[aria-pressed="true"]{background:var(--accent-bright);color:#fff}
+
+main{padding:36px 0 64px}
+.layout{display:grid;grid-template-columns:1fr 380px;gap:48px;align-items:start}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(26px,3.6vw,36px);line-height:1.2;margin:0 0 12px}
+.lead{color:var(--muted);margin:0 0 24px;max-width:520px}
+.side .box{background:var(--glass);border:1px solid var(--border);border-radius:20px;padding:20px;margin-bottom:14px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.side h3{margin:0 0 10px;font-size:15px;font-weight:600}
+.side ul{margin:0;padding-left:18px;color:var(--soft);font-size:14px}
+.side li{margin:4px 0}
+.side .ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chip{border:1px solid var(--border);background:var(--glass-strong);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600}
+.chip:hover{border-color:var(--accent-light)}
+.chip[aria-pressed="true"]{border-color:var(--accent-bright);background:rgba(91,124,250,.2)}
+.muted{color:var(--muted);font-size:13px}
+.warnbox{border-color:rgba(242,184,75,.35)!important;background:rgba(242,184,75,.07)!important}
+.warnbox h3{color:var(--warning)}
+.warnbox p{margin:0;color:var(--soft);font-size:14px}
+
+/* телефон */
+.phone-wrap{display:flex;justify-content:center}
+.phone{position:relative;width:360px;height:740px;border-radius:48px;padding:12px;background:linear-gradient(160deg,#1b2340,#0a0f22);border:1px solid rgba(255,255,255,.12);box-shadow:0 40px 120px rgba(30,64,175,.35),inset 0 0 0 2px rgba(0,0,0,.6)}
+.screen{position:relative;height:100%;border-radius:38px;overflow:hidden;background:radial-gradient(120% 70% at 20% 0%,rgba(30,64,175,.45),transparent 60%),radial-gradient(90% 60% at 100% 100%,rgba(67,56,202,.3),transparent 60%),var(--base);display:flex;flex-direction:column}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:96px;height:24px;border-radius:14px;background:#000;z-index:3}
+.sbar{display:flex;justify-content:space-between;padding:14px 26px 0;font-size:12px;font-weight:600;color:var(--soft);height:40px;flex:none}
+.view{flex:1;display:flex;flex-direction:column;padding:8px 20px 22px;min-height:0;overflow-y:auto;scrollbar-width:none}
+.view::-webkit-scrollbar{display:none}
+.top{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:6px}
+.ib{width:36px;height:36px;flex:none;border-radius:12px;border:1px solid var(--border);background:var(--glass);display:flex;align-items:center;justify-content:center}
+.ib svg{width:18px;height:18px}
+.top .t{flex:1;font-weight:600;font-size:16px}
+.s-title{font-family:var(--display);font-weight:600;font-size:22px;line-height:1.25;margin:10px 0 8px}
+.s-sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+.card{background:var(--glass);border:1px solid var(--border);border-radius:18px;padding:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card + .card{margin-top:10px}
+.pick{width:100%;text-align:left;display:block}
+.pick:hover{border-color:var(--accent-light)}
+.pick .h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600;font-size:15.5px}
+.pick p{margin:6px 0 0;color:var(--muted);font-size:13px}
+.tag{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(91,124,250,.18);color:var(--accent-light);white-space:nowrap}
+.tag.off{background:rgba(125,211,252,.14);color:var(--cyan)}
+.spacer{flex:1}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px 16px;border-radius:16px;border:1px solid transparent;font-weight:600;font-size:15px}
+.btn-p{background:linear-gradient(135deg,var(--accent-bright),var(--accent));color:#fff;box-shadow:0 10px 30px rgba(59,91,219,.4)}
+.btn-p:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+.btn-s{background:var(--glass-strong);border-color:var(--border)}
+.btn-g{background:none;color:var(--accent-light)}
+.btn-d{background:rgba(240,106,106,.14);border-color:rgba(240,106,106,.35);color:var(--danger-text)}
+.btn + .btn{margin-top:10px}
+.pts{list-style:none;margin:0;padding:0}
+.pts li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px;color:var(--soft)}
+.pts li:last-child{border-bottom:0}
+.pts i{flex:none;width:22px;height:22px;border-radius:8px;background:rgba(91,124,250,.18);color:var(--accent-light);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px}
+.pts li.warn i{background:rgba(242,184,75,.16);color:var(--warning)}
+.check{display:flex;gap:10px;align-items:center;margin:14px 0;font-size:14px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--accent-bright)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:600}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{background:rgba(52,195,143,.14);color:var(--success-text)}
+.pill.no{background:rgba(255,255,255,.08);color:var(--muted)}
+.pill.wait{background:rgba(242,184,75,.14);color:var(--warning)}
+.center{text-align:center}
+.orb{width:168px;height:168px;margin:18px auto;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(142,166,255,.35);background:radial-gradient(circle at 35% 30%,rgba(142,166,255,.35),rgba(30,64,175,.25) 55%,rgba(6,10,24,.6));box-shadow:0 0 60px rgba(91,124,250,.35)}
+.orb svg{width:40px;height:40px}
+.orb.btnorb{cursor:pointer;border-width:1px}
+.orb.btnorb:hover{box-shadow:0 0 80px rgba(91,124,250,.55)}
+.orb.on{border-color:rgba(52,195,143,.5);box-shadow:0 0 70px rgba(52,195,143,.35);background:radial-gradient(circle at 35% 30%,rgba(110,231,183,.3),rgba(20,90,70,.3) 55%,rgba(6,10,24,.6))}
+.ring{position:relative;width:200px;height:200px;margin:14px auto}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.timer{font-family:var(--display);font-weight:600;font-size:40px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.rows{margin-top:10px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.row:last-child{border-bottom:0}
+.row span:first-child{color:var(--muted)}
+.row span:last-child{font-weight:500;text-align:right;overflow-wrap:anywhere}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.note{font-size:12.5px;color:var(--muted);margin:12px 0 0}
+textarea{width:100%;min-height:200px;resize:none;border-radius:14px;border:1px solid var(--border);background:rgba(0,0,0,.35);color:var(--text);padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.55}
+.err{color:var(--danger-text);font-size:13px;margin:8px 0 0}
+.spin{width:54px;height:54px;margin:40px auto 18px;border-radius:50%;border:4px solid rgba(142,166,255,.2);border-top-color:var(--accent-light);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.fail{width:64px;height:64px;margin:36px auto 16px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:rgba(242,184,75,.15);color:var(--warning)}
+.fail.ok{background:rgba(52,195,143,.15);color:var(--success-text)}
+.fail svg{width:30px;height:30px}
+.modal{position:absolute;inset:0;background:rgba(3,6,16,.7);display:flex;align-items:flex-end;z-index:5;padding:12px}
+.sheet{width:100%;border-radius:24px;padding:20px;background:#121a36;border:1px solid var(--border)}
+.sheet h4{margin:0 0 6px;font-size:17px}
+.sheet p{margin:0 0 16px;color:var(--muted);font-size:13.5px}
+
+@media (max-width:900px){.layout{grid-template-columns:1fr;gap:28px}.phone-wrap{order:-1}}
+@media (max-width:420px){
+  .wrap{padding:0 16px}
+  .brand small{display:none}
+  .phone{width:100%;max-width:340px;height:700px;border-radius:42px;padding:10px}
+  .screen{border-radius:34px}
+}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"><span></span><span></span></div>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="../">
+      <svg width="30" height="30" viewBox="0 0 120 120" fill="none" aria-hidden="true"><circle cx="60" cy="60" r="52" stroke="#3B5BDB" stroke-width="6"/><circle cx="65" cy="56" r="39" stroke="#5B7CFA" stroke-width="5.5" stroke-opacity=".85"/><circle cx="69" cy="53" r="26" stroke="#8EA6FF" stroke-width="5" stroke-opacity=".7"/><circle cx="72" cy="51" r="14" stroke="#C3D0FF" stroke-width="4.5" stroke-opacity=".6"/><circle cx="74" cy="50" r="7" fill="#E0F2FE"/></svg>
+      OmniTunnel <small data-i="brandSub">демо</small>
+    </a>
+    <div class="right">
+      <a class="back" href="../"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span data-i="toSite">На сайт</span></a>
+      <div class="lang" role="group" aria-label="Язык / Тил">
+        <button type="button" data-lang="ru" aria-pressed="true">RU</button>
+        <button type="button" data-lang="ky" aria-pressed="false">KY</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="layout">
+    <section class="side">
+      <h1 data-i="pageTitle">Попробуйте приложение прямо в браузере</h1>
+      <p class="lead" data-i="pageLead">Это кликабельное демо экранов OmniTunnel. Оно повторяет приложение на Flutter: те же экраны, тексты и правила ТЗ.</p>
+
+      <div class="box">
+        <h3 data-i="tryTitle">Что можно пройти</h3>
+        <ul>
+          <li data-i="try1">Выбор языка и режима</li>
+          <li data-i="try2">Приватность и согласие перед первым запросом</li>
+          <li data-i="try3">Доступ на 30 минут: время считает сервер</li>
+          <li data-i="try4">Свой конфиг WireGuard: ключ скрыт, сервер не нужен</li>
+        </ul>
+      </div>
+
+      <div class="box">
+        <h3 data-i="ctlTitle">Сценарии для показа</h3>
+        <p class="muted" data-i="ctlHint">Что ответит «сервер», когда вы нажмёте «Получить доступ»:</p>
+        <div class="ctl" id="scen">
+          <button class="chip" data-s="ok" aria-pressed="true" data-i="scOk">Всё работает</button>
+          <button class="chip" data-s="no_capacity" aria-pressed="false" data-i="scCap">Нет мест</button>
+          <button class="chip" data-s="server_down" aria-pressed="false" data-i="scDown">Сервер недоступен</button>
+          <button class="chip" data-s="offline" aria-pressed="false" data-i="scOff">Нет интернета</button>
+        </div>
+        <div class="ctl" style="margin-top:12px">
+          <button class="chip" id="skip" data-i="skip">Перемотать таймер до 0:10</button>
+          <button class="chip" id="restart" data-i="restart">Начать заново</button>
+        </div>
+      </div>
+
+      <div class="box warnbox">
+        <h3 data-i="demoTitle">Это не настоящий VPN</h3>
+        <p data-i="demoBody">Демо работает только в браузере: трафик никуда не идёт, сервер и ключи ненастоящие. Настоящее подключение появится в приложении, когда будут готовы сервер и Kotlin-часть.</p>
+      </div>
+    </section>
+
+    <div class="phone-wrap">
+      <div class="phone">
+        <div class="screen" id="screen">
+          <div class="notch"></div>
+          <div class="sbar"><span id="clock">12:00</span><span>LTE ▮▮▮</span></div>
+          <div class="view" id="view"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function(){
+'use strict';
+var D = {
+ru:{
+ brandSub:'демо', toSite:'На сайт', pageTitle:'Попробуйте приложение прямо в браузере',
+ pageLead:'Это кликабельное демо экранов OmniTunnel. Оно повторяет приложение на Flutter: те же экраны, тексты и правила ТЗ.',
+ tryTitle:'Что можно пройти', try1:'Выбор языка и режима', try2:'Приватность и согласие перед первым запросом',
+ try3:'Доступ на 30 минут: время считает сервер', try4:'Свой конфиг WireGuard: ключ скрыт, сервер не нужен',
+ ctlTitle:'Сценарии для показа', ctlHint:'Что ответит «сервер», когда вы нажмёте «Получить доступ»:',
+ scOk:'Всё работает', scCap:'Нет мест', scDown:'Сервер недоступен', scOff:'Нет интернета',
+ skip:'Перемотать таймер до 0:10', restart:'Начать заново',
+ demoTitle:'Это не настоящий VPN', demoBody:'Демо работает только в браузере: трафик никуда не идёт, сервер и ключи ненастоящие. Настоящее подключение появится в приложении, когда будут готовы сервер и Kotlin-часть.',
+ back:'Назад', cont:'Продолжить', retry:'Повторить', home:'На главную',
+ languageTitle:'Выберите язык', languageNext:'Далее',
+ modeTitle:'Выберите режим', modeSubtitle:'Режимы работают отдельно друг от друга',
+ modeManagedTitle:'Доступ OmniTunnel', modeManagedBody:'Пробный доступ через наш сервер. Время считает сервер.', modeManagedTag:'30 минут',
+ modeByoTitle:'Свой конфиг', modeByoBody:'Подключение по вашему файлу WireGuard, без нашего сервера.', modeByoTag:'Офлайн',
+ modePrivacyNote:'Мы не храним историю сайтов и DNS-запросов',
+ privacyTitle:'Как работает OmniTunnel', privacyNoHistory:'Мы не храним историю сайтов и DNS-запросов.',
+ privacyKeyStays:'Ваш закрытый ключ остаётся на телефоне и не отправляется нам.',
+ privacyOperatorSees:'Оператор сервера и хостинг всё равно видят технические данные подключения и незашифрованный трафик.',
+ privacyAccept:'Понятно',
+ consentTitle:'Согласие', consentBody:'Для пробного доступа приложение создаст на телефоне случайный ID установки. IMEI, серийный номер и номер телефона не собираются.',
+ consentCheckbox:'Я прочитал(а) и согласен(на)',
+ managedTitle:'Доступ OmniTunnel', managedRegistering:'Регистрируем установку…',
+ managedIdleStatus:'Не подключено', managedIdleHint:'Нажмите, чтобы получить доступ на 30 минут', managedGetAccess:'Получить доступ на 30 минут',
+ managedServerClockNote:'Время считает сервер, а не телефон. Когда оно закончится, VPN отключится сам.',
+ managedPreparing:'Подготавливаем доступ…', managedPreparingBody:'Сервер настраивает подключение для вашего телефона',
+ managedConnecting:'Подключение…', managedConnectingBody:'Устанавливаем VPN-туннель',
+ managedConnected:'Подключено', managedRemaining:'Осталось', managedServer:'Сервер', managedTunnelAddress:'Адрес туннеля',
+ managedDisconnect:'Отключить', managedActiveNotConnected:'Доступ ещё действует, но VPN не подключён', managedReconnect:'Подключить',
+ managedExpiredTitle:'Время доступа закончилось', managedExpiredBody:'VPN отключён. Интернет снова идёт напрямую, без туннеля.',
+ trialUsedTitle:'Пробный доступ уже использован', trialUsedBody:'В пилоте пробный доступ выдаётся один раз на установку. Режим «Свой конфиг» работает без ограничений.',
+ toByo:'Открыть «Свой конфиг»',
+ byoTitle:'Свой конфиг', byoEmptyTitle:'Нет сохранённых конфигов', byoEmptyBody:'Импортируйте конфиг WireGuard. Он хранится только на этом телефоне.',
+ byoPaste:'Вставить', byoFile:'Выбрать файл', byoQr:'Сканировать QR-код', byoDemoOnlyPaste:'В демо работает только вставка текста.',
+ byoPasteTitle:'Вставьте конфиг WireGuard', byoPasteKeyNote:'Закрытый ключ скрыт и никуда не отправляется.', byoSave:'Сохранить',
+ byoInvalid:'Конфиг не распознан. Проверьте, что это файл WireGuard.',
+ byoSavedTitle:'Мой конфиг', byoNotConnected:'Не подключено', byoConnecting:'Подключение…', byoConnected:'Подключено',
+ byoServer:'Сервер', byoTunnelAddress:'Адрес туннеля', byoPrivateKey:'Закрытый ключ',
+ byoNoTimer:'Работает без сервера OmniTunnel. Таймера нет. Ключ хранится только на этом телефоне.',
+ byoConnect:'Подключить', byoDisconnect:'Отключить', byoDelete:'Удалить конфиг',
+ byoDeleteTitle:'Удалить конфиг?', byoDeleteBody:'Ключ будет стёрт с телефона. Это действие нельзя отменить.', byoDeleteConfirm:'Удалить', cancel:'Отмена',
+ failCapacityTitle:'Сейчас нет свободных мест', failCapacityBody:'Все пробные места заняты. Попробуйте позже.',
+ failServerTitle:'Сервер сейчас недоступен', failServerBody:'Попробуйте позже. Режим «Свой конфиг» при этом работает.',
+ failOfflineTitle:'Нет подключения к интернету', failOfflineBody:'Проверьте Wi‑Fi или мобильную сеть и попробуйте снова.'
+},
+ky:{
+ brandSub:'демо', toSite:'Сайтка', pageTitle:'Колдонмону түз эле браузерде сынап көрүңүз',
+ pageLead:'Бул OmniTunnel экрандарынын басылуучу демосу. Ал Flutter колдонмосун кайталайт: ошол эле экрандар, тексттер жана ТЗ эрежелери.',
+ tryTitle:'Эмнелерден өтсө болот', try1:'Тилди жана режимди тандоо', try2:'Биринчи сурамдан мурун купуялык жана макулдук',
+ try3:'30 мүнөткө кирүү: убакытты сервер эсептейт', try4:'Өз WireGuard конфигиңиз: ачкыч жашырылган, сервер керек эмес',
+ ctlTitle:'Көрсөтүү үчүн сценарийлер', ctlHint:'«Кирүү алуу» баскычын басканда «сервер» эмне деп жооп берет:',
+ scOk:'Баары иштейт', scCap:'Орун жок', scDown:'Сервер жеткиликсиз', scOff:'Интернет жок',
+ skip:'Таймерди 0:10го чейин жылдыруу', restart:'Башынан баштоо',
+ demoTitle:'Бул чыныгы VPN эмес', demoBody:'Демо браузерде гана иштейт: трафик эч жакка кетпейт, сервер жана ачкычтар чыныгы эмес. Чыныгы туташуу сервер жана Kotlin бөлүгү даяр болгондо колдонмодо пайда болот.',
+ back:'Артка', cont:'Улантуу', retry:'Кайталоо', home:'Башкы бетке',
+ languageTitle:'Тилди тандаңыз', languageNext:'Кийинки',
+ modeTitle:'Режимди тандаңыз', modeSubtitle:'Режимдер бири-биринен өзүнчө иштейт',
+ modeManagedTitle:'OmniTunnel аркылуу кирүү', modeManagedBody:'Биздин сервер аркылуу сыноо кирүүсү. Убакытты сервер эсептейт.', modeManagedTag:'30 мүнөт',
+ modeByoTitle:'Өз конфигиңиз', modeByoBody:'WireGuard файлыңыз менен, биздин серверсиз туташуу.', modeByoTag:'Офлайн',
+ modePrivacyNote:'Биз сайттардын жана DNS-сурамдардын тарыхын сактабайбыз',
+ privacyTitle:'OmniTunnel кантип иштейт', privacyNoHistory:'Биз сайттардын жана DNS-сурамдардын тарыхын сактабайбыз.',
+ privacyKeyStays:'Жабык ачкычыңыз телефонуңузда калат жана бизге жөнөтүлбөйт.',
+ privacyOperatorSees:'Сервердин оператору жана хостинг баары бир туташуунун техникалык маалыматтарын жана шифрленбеген трафикти көрө алат.',
+ privacyAccept:'Түшүнүктүү',
+ consentTitle:'Макулдук', consentBody:'Сыноо кирүүсү үчүн колдонмо телефондо кокустук орнотуу ID түзөт. IMEI, сериялык номер жана телефон номери чогултулбайт.',
+ consentCheckbox:'Окудум жана макулмун',
+ managedTitle:'OmniTunnel аркылуу кирүү', managedRegistering:'Орнотуу катталууда…',
+ managedIdleStatus:'Туташкан жок', managedIdleHint:'30 мүнөткө кирүү алуу үчүн басыңыз', managedGetAccess:'30 мүнөткө кирүү алуу',
+ managedServerClockNote:'Убакытты телефон эмес, сервер эсептейт. Ал бүткөндө VPN өзү ажыратылат.',
+ managedPreparing:'Кирүү даярдалууда…', managedPreparingBody:'Сервер телефонуңуз үчүн туташууну жөндөөдө',
+ managedConnecting:'Туташууда…', managedConnectingBody:'VPN-туннель орнотулууда',
+ managedConnected:'Туташты', managedRemaining:'Калды', managedServer:'Сервер', managedTunnelAddress:'Туннелдин дареги',
+ managedDisconnect:'Ажыратуу', managedActiveNotConnected:'Кирүү дагы эле жарактуу, бирок VPN туташкан эмес', managedReconnect:'Туташуу',
+ managedExpiredTitle:'Кирүү убакты бүттү', managedExpiredBody:'VPN ажыратылды. Интернет кайра туннелсиз, түз иштейт.',
+ trialUsedTitle:'Сыноо кирүүсү колдонулган', trialUsedBody:'Пилотто сыноо кирүүсү бир орнотууга бир жолу берилет. «Өз конфигиңиз» режими чектөөсүз иштейт.',
+ toByo:'«Өз конфигиңизди» ачуу',
+ byoTitle:'Өз конфигиңиз', byoEmptyTitle:'Сакталган конфигдер жок', byoEmptyBody:'WireGuard конфигин импорттоңуз. Ал ушул телефондо гана сакталат.',
+ byoPaste:'Коюу', byoFile:'Файл тандоо', byoQr:'QR-кодду скандоо', byoDemoOnlyPaste:'Демодо текстти коюу гана иштейт.',
+ byoPasteTitle:'WireGuard конфигин коюңуз', byoPasteKeyNote:'Жабык ачкыч жашырылган жана эч жакка жөнөтүлбөйт.', byoSave:'Сактоо',
+ byoInvalid:'Конфиг таанылган жок. Бул WireGuard файлы экенин текшериңиз.',
+ byoSavedTitle:'Менин конфигим', byoNotConnected:'Туташкан жок', byoConnecting:'Туташууда…', byoConnected:'Туташты',
+ byoServer:'Сервер', byoTunnelAddress:'Туннелдин дареги', byoPrivateKey:'Жабык ачкыч',
+ byoNoTimer:'OmniTunnel серверисиз иштейт. Таймер жок. Ачкыч ушул телефондо гана сакталат.',
+ byoConnect:'Туташуу', byoDisconnect:'Ажыратуу', byoDelete:'Конфигди өчүрүү',
+ byoDeleteTitle:'Конфигди өчүрөсүзбү?', byoDeleteBody:'Ачкыч телефондон өчүрүлөт. Бул аракетти артка кайтаруу мүмкүн эмес.', byoDeleteConfirm:'Өчүрүү', cancel:'Жокко чыгаруу',
+ failCapacityTitle:'Азыр бош орун жок', failCapacityBody:'Бардык сыноо орундары бош эмес. Кийинчерээк аракет кылыңыз.',
+ failServerTitle:'Сервер азыр жеткиликсиз', failServerBody:'Кийинчерээк аракет кылыңыз. «Өз конфигиңиз» режими бул учурда иштейт.',
+ failOfflineTitle:'Интернет байланышы жок', failOfflineBody:'Wi‑Fi же мобилдик тармакты текшерип, кайра аракет кылыңыз.'
+}};
+
+/* Пример конфига: адрес из документационного диапазона, ключ ненастоящий */
+var SAMPLE = '[Interface]\nPrivateKey = DEMOdemoDEMOdemoNotARealKey0000000000000000=\nAddress = 10.8.0.2/32\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = DEMOpeerPublicKeyNotReal00000000000000000000=\nEndpoint = 203.0.113.10:51820\nAllowedIPs = 0.0.0.0/0';
+var TRIAL_MS = 30 * 60 * 1000;
+
+var params = new URLSearchParams(location.search);
+var lang = 'ru';
+try { lang = params.get('lang') || localStorage.getItem('ot-lang') || 'ru'; } catch (e) {}
+if (!D[lang]) lang = 'ru';
+
+var S = initial();
+function initial(){
+  return { screen:'lang', consent:false, registered:false, privacySeen:false,
+           trial:null,          // {deadline, serverOffset} — «сервер» задаёт срок
+           trialUsed:false, vpn:'off', byo:null, byoVpn:'off', pasteText:'', pasteErr:false, modal:null };
+}
+var scenario = 'ok';
+var tick = null, pending = [];
+
+function t(k){ return (D[lang][k] != null ? D[lang][k] : D.ru[k]) || k; }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function later(ms, fn){ var id = setTimeout(function(){ pending = pending.filter(function(x){ return x !== id; }); fn(); }, ms); pending.push(id); }
+function go(screen){ S.screen = screen; S.modal = null; render(); }
+
+var I = {
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  power:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.4 7.2a7.5 7.5 0 1 0 11.2 0"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+};
+function top(title, backTo){ return '<div class="top">' + (backTo ? '<button class="ib" data-go="' + backTo + '" aria-label="' + esc(t('back')) + '">' + I.back + '</button>' : '') + '<span class="t">' + esc(title) + '</span></div>'; }
+
+/* Оставшееся время: срок от «сервера», отсчёт по монотонным часам, вверх до минуты как в приложении */
+function remainingMs(){ if (!S.trial) return 0; return Math.max(0, S.trial.deadline - performance.now()); }
+function fmt(ms){ var s = Math.ceil(ms / 1000), m = Math.floor(s / 60); s = s % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+
+var V = {
+  lang: function(){
+    return '<div class="spacer"></div>' +
+      '<div class="center"><svg width="72" height="72" viewBox="0 0 120 120" fill="none" aria-hidden="true"><circle cx="60" cy="60" r="52" stroke="#3B5BDB" stroke-width="6"/><circle cx="65" cy="56" r="39" stroke="#5B7CFA" stroke-width="5.5" stroke-opacity=".85"/><circle cx="69" cy="53" r="26" stroke="#8EA6FF" stroke-width="5" stroke-opacity=".7"/><circle cx="72" cy="51" r="14" stroke="#C3D0FF" stroke-width="4.5" stroke-opacity=".6"/><circle cx="74" cy="50" r="7" fill="#E0F2FE"/></svg></div>' +
+      '<h2 class="s-title center">' + esc(t('languageTitle')) + '</h2>' +
+      '<div style="margin-top:18px">' +
+      '<button class="card pick" data-lang-pick="ru"><div class="h">Русский' + (lang === 'ru' ? '<span class="tag">✓</span>' : '') + '</div></button>' +
+      '<button class="card pick" data-lang-pick="ky"><div class="h">Кыргызча' + (lang === 'ky' ? '<span class="tag">✓</span>' : '') + '</div></button></div>' +
+      '<div class="spacer"></div><button class="btn btn-p" data-go="mode">' + esc(t('languageNext')) + '</button>';
+  },
+  mode: function(){
+    return top('OmniTunnel', 'lang') +
+      '<h2 class="s-title">' + esc(t('modeTitle')) + '</h2><p class="s-sub">' + esc(t('modeSubtitle')) + '</p>' +
+      '<button class="card pick" data-act="openManaged"><div class="h">' + esc(t('modeManagedTitle')) + '<span class="tag">' + esc(t('modeManagedTag')) + '</span></div><p>' + esc(t('modeManagedBody')) + '</p></button>' +
+      '<button class="card pick" data-go="byo"><div class="h">' + esc(t('modeByoTitle')) + '<span class="tag off">' + esc(t('modeByoTag')) + '</span></div><p>' + esc(t('modeByoBody')) + '</p></button>' +
+      '<div class="spacer"></div><p class="note center">🔒 ' + esc(t('modePrivacyNote')) + '</p>';
+  },
+  privacy: function(){
+    return top(t('managedTitle'), 'mode') +
+      '<h2 class="s-title">' + esc(t('privacyTitle')) + '</h2>' +
+      '<div class="card"><ul class="pts"><li><i>✓</i>' + esc(t('privacyNoHistory')) + '</li><li><i>✓</i>' + esc(t('privacyKeyStays')) + '</li><li class="warn"><i>!</i>' + esc(t('privacyOperatorSees')) + '</li></ul></div>' +
+      '<div class="spacer"></div><button class="btn btn-p" data-act="privacyOk">' + esc(t('privacyAccept')) + '</button>';
+  },
+  consent: function(){
+    return top(t('managedTitle'), 'privacy') +
+      '<h2 class="s-title">' + esc(t('consentTitle')) + '</h2>' +
+      '<div class="card"><p style="margin:0;color:var(--soft);font-size:14px">' + esc(t('consentBody')) + '</p></div>' +
+      '<label class="check"><input type="checkbox" id="cb"' + (S.consent ? ' checked' : '') + '> ' + esc(t('consentCheckbox')) + '</label>' +
+      '<div class="spacer"></div><button class="btn btn-p" data-act="consentOk"' + (S.consent ? '' : ' disabled') + '>' + esc(t('cont')) + '</button>';
+  },
+  wait: function(){ return top(t('managedTitle')) + '<div class="spin"></div><p class="center" style="font-weight:600">' + esc(S.waitTitle) + '</p><p class="center s-sub">' + esc(S.waitBody || '') + '</p>'; },
+  managed: function(){
+    var r = remainingMs(), active = S.trial && r > 0, h = top(t('managedTitle'), 'mode');
+    if (!active) {
+      return h + '<div class="center" style="margin-top:6px"><span class="pill no"><i></i>' + esc(t('managedIdleStatus')) + '</span></div>' +
+        '<button class="orb btnorb" data-act="request" aria-label="' + esc(t('managedGetAccess')) + '">' + I.power + '</button>' +
+        '<p class="center s-sub">' + esc(t('managedIdleHint')) + '</p><div class="spacer"></div>' +
+        '<button class="btn btn-p" data-act="request">' + esc(t('managedGetAccess')) + '</button><p class="note center">' + esc(t('managedServerClockNote')) + '</p>';
+    }
+    var frac = r / TRIAL_MS, C = 2 * Math.PI * 88, on = S.vpn === 'on';
+    return h + '<div class="center"><span class="pill ' + (on ? 'ok' : 'wait') + '"><i></i>' + esc(on ? t('managedConnected') : t('managedActiveNotConnected')) + '</span></div>' +
+      '<div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" stroke="rgba(255,255,255,.08)" stroke-width="10" fill="none"/><circle id="arc" cx="100" cy="100" r="88" stroke="' + (on ? '#34C38F' : '#F2B84B') + '" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * (1 - frac)) + '"/></svg>' +
+      '<div class="in"><span class="muted">' + esc(t('managedRemaining')) + '</span><span class="timer" id="timer">' + fmt(r) + '</span></div></div>' +
+      '<div class="card rows"><div class="row"><span>' + esc(t('managedServer')) + '</span><span>Bishkek 1</span></div><div class="row"><span>' + esc(t('managedTunnelAddress')) + '</span><span class="mono">10.66.0.23</span></div></div>' +
+      '<div class="spacer"></div>' + (on ? '<button class="btn btn-s" data-act="disconnect">' + esc(t('managedDisconnect')) + '</button>' : '<button class="btn btn-p" data-act="reconnect">' + esc(t('managedReconnect')) + '</button>') +
+      '<p class="note center">' + esc(t('managedServerClockNote')) + '</p>';
+  },
+  expired: function(){
+    return top(t('managedTitle'), 'mode') + '<div class="fail">' + I.clock + '</div><h2 class="s-title center">' + esc(t('managedExpiredTitle')) + '</h2><p class="center s-sub">' + esc(t('managedExpiredBody')) + '</p>' +
+      '<div class="spacer"></div><button class="btn btn-s" data-go="mode">' + esc(t('home')) + '</button>';
+  },
+  fail: function(){
+    var f = S.fail;
+    return top(t('managedTitle'), 'mode') + '<div class="fail">' + I.warn + '</div><h2 class="s-title center">' + esc(t(f + 'Title')) + '</h2><p class="center s-sub">' + esc(t(f + 'Body')) + '</p>' +
+      '<div class="spacer"></div>' + (f === 'trialUsed' ? '' : '<button class="btn btn-p" data-act="request">' + esc(t('retry')) + '</button>') +
+      '<button class="btn btn-s" data-go="byo">' + esc(t('toByo')) + '</button>';
+  },
+  byo: function(){
+    var h = top(t('byoTitle'), 'mode');
+    if (!S.byo) {
+      return h + '<div class="fail ok" style="background:rgba(125,211,252,.12);color:var(--cyan)">' + I.power.replace('#fff', 'currentColor') + '</div>' +
+        '<h2 class="s-title center">' + esc(t('byoEmptyTitle')) + '</h2><p class="center s-sub">' + esc(t('byoEmptyBody')) + '</p><div class="spacer"></div>' +
+        '<button class="btn btn-p" data-go="paste">' + esc(t('byoPaste')) + '</button>' +
+        '<button class="btn btn-s" disabled style="opacity:.5">' + esc(t('byoFile')) + '</button>' +
+        '<button class="btn btn-s" disabled style="opacity:.5">' + esc(t('byoQr')) + '</button>' +
+        '<p class="note center">' + esc(t('byoDemoOnlyPaste')) + '</p>';
+    }
+    var st = S.byoVpn, pill = st === 'on' ? '<span class="pill ok"><i></i>' + esc(t('byoConnected')) + '</span>' : st === 'wait' ? '<span class="pill wait"><i></i>' + esc(t('byoConnecting')) + '</span>' : '<span class="pill no"><i></i>' + esc(t('byoNotConnected')) + '</span>';
+    return h + '<div class="center">' + pill + '</div>' +
+      '<button class="orb btnorb' + (st === 'on' ? ' on' : '') + '" data-act="byoToggle" aria-label="' + esc(st === 'on' ? t('byoDisconnect') : t('byoConnect')) + '">' + I.power + '</button>' +
+      '<div class="card rows"><div class="row"><span style="font-weight:600;color:var(--text)">' + esc(t('byoSavedTitle')) + '</span><span class="tag off">WireGuard</span></div>' +
+      '<div class="row"><span>' + esc(t('byoServer')) + '</span><span class="mono">' + esc(S.byo.endpoint) + '</span></div>' +
+      '<div class="row"><span>' + esc(t('byoTunnelAddress')) + '</span><span class="mono">' + esc(S.byo.address) + '</span></div>' +
+      '<div class="row"><span>' + esc(t('byoPrivateKey')) + '</span><span class="mono">••••••••</span></div></div>' +
+      '<p class="note">' + esc(t('byoNoTimer')) + '</p><div class="spacer"></div>' +
+      '<button class="btn ' + (st === 'on' ? 'btn-s' : 'btn-p') + '" data-act="byoToggle"' + (st === 'wait' ? ' disabled' : '') + '>' + esc(st === 'on' ? t('byoDisconnect') : t('byoConnect')) + '</button>' +
+      '<button class="btn btn-g" data-act="byoAskDelete">' + esc(t('byoDelete')) + '</button>';
+  },
+  paste: function(){
+    return top(t('byoTitle'), 'byo') + '<h2 class="s-title" style="font-size:19px">' + esc(t('byoPasteTitle')) + '</h2>' +
+      '<textarea id="cfg" spellcheck="false" aria-label="' + esc(t('byoPasteTitle')) + '">' + esc(S.pasteText || SAMPLE) + '</textarea>' +
+      (S.pasteErr ? '<p class="err">' + esc(t('byoInvalid')) + '</p>' : '') +
+      '<p class="note">🔒 ' + esc(t('byoPasteKeyNote')) + '</p><div class="spacer"></div>' +
+      '<button class="btn btn-p" data-act="byoSave">' + esc(t('byoSave')) + '</button>';
+  }
+};
+
+/* Разбор конфига в браузере: читаем только Endpoint и Address, ключ не показываем и не храним */
+function parseConfig(text){
+  if (!/\[Interface\]/i.test(text) || !/^\s*PrivateKey\s*=\s*\S+/mi.test(text) || !/\[Peer\]/i.test(text)) return null;
+  var ep = (text.match(/^\s*Endpoint\s*=\s*(\S+)/mi) || [])[1], ad = (text.match(/^\s*Address\s*=\s*([^\n]+)/mi) || [])[1];
+  if (!ep || !ad) return null;
+  return { endpoint: ep.trim(), address: ad.trim().split(',')[0] };
+}
+
+var A = {
+  openManaged: function(){
+    if (!S.privacySeen) return go('privacy');
+    if (!S.consent || !S.registered) return go('consent');
+    go(S.trialUsed && !(S.trial && remainingMs() > 0) ? 'managed' : 'managed');
+  },
+  privacyOk: function(){ S.privacySeen = true; go('consent'); },
+  consentOk: function(){
+    if (!S.consent) return;
+    S.waitTitle = t('managedRegistering'); S.waitBody = ''; go('wait');
+    later(900, function(){ S.registered = true; go('managed'); });
+  },
+  request: function(){
+    if (scenario === 'offline') { S.fail = 'failOffline'; return go('fail'); }
+    S.waitTitle = t('managedPreparing'); S.waitBody = t('managedPreparingBody'); go('wait');
+    later(1200, function(){
+      if (scenario === 'server_down') { S.fail = 'failServer'; return go('fail'); }
+      if (scenario === 'no_capacity') { S.fail = 'failCapacity'; return go('fail'); }
+      if (S.trialUsed) { S.fail = 'trialUsed'; return go('fail'); }   // вторая выдача → 403
+      // PROVISIONING → ACTIVE только после подтверждения узла; срок приходит от сервера
+      S.waitTitle = t('managedConnecting'); S.waitBody = t('managedConnectingBody'); render();
+      later(1000, function(){ S.trial = { deadline: performance.now() + TRIAL_MS }; S.trialUsed = true; S.vpn = 'on'; go('managed'); });
+    });
+  },
+  disconnect: function(){ S.vpn = 'off'; render(); },
+  reconnect: function(){ S.waitTitle = t('managedConnecting'); S.waitBody = t('managedConnectingBody'); go('wait'); later(800, function(){ if (remainingMs() > 0) { S.vpn = 'on'; go('managed'); } else go('expired'); }); },
+  byoSave: function(){
+    var txt = document.getElementById('cfg').value, p = parseConfig(txt);
+    if (!p) { S.pasteText = txt; S.pasteErr = true; return render(); }
+    S.byo = p; S.pasteText = ''; S.pasteErr = false; S.byoVpn = 'off'; go('byo');
+  },
+  byoToggle: function(){
+    if (S.byoVpn === 'on') { S.byoVpn = 'off'; return render(); }
+    if (S.byoVpn === 'wait') return;
+    S.byoVpn = 'wait'; render(); later(900, function(){ if (S.byo) { S.byoVpn = 'on'; render(); } });
+  },
+  byoAskDelete: function(){ S.modal = 'delete'; render(); },
+  byoDelete: function(){ S.byo = null; S.byoVpn = 'off'; S.modal = null; render(); },
+  closeModal: function(){ S.modal = null; render(); }
+};
+
+function render(){
+  document.documentElement.lang = lang;
+  document.title = 'OmniTunnel — ' + t('brandSub');
+  [].forEach.call(document.querySelectorAll('[data-i]'), function(el){ el.textContent = t(el.getAttribute('data-i')); });
+  [].forEach.call(document.querySelectorAll('.lang button'), function(b){ b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+  var view = document.getElementById('view');
+  view.innerHTML = V[S.screen]();
+  view.scrollTop = 0;
+  var old = document.querySelector('.modal'); if (old) old.remove();
+  if (S.modal === 'delete') {
+    var m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="sheet"><h4>' + esc(t('byoDeleteTitle')) + '</h4><p>' + esc(t('byoDeleteBody')) + '</p><button class="btn btn-d" data-act="byoDelete">' + esc(t('byoDeleteConfirm')) + '</button><button class="btn btn-s" data-act="closeModal">' + esc(t('cancel')) + '</button></div>';
+    document.getElementById('screen').appendChild(m);
+  }
+  var cb = document.getElementById('cb');
+  if (cb) cb.addEventListener('change', function(){ S.consent = cb.checked; render(); });
+}
+
+/* Тик таймера: обновляем только цифры и дугу; на нуле — «спрашиваем сервер» и показываем истечение */
+function onTick(){
+  var now = new Date();
+  document.getElementById('clock').textContent = (now.getHours() < 10 ? '0' : '') + now.getHours() + ':' + (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
+  if (!S.trial) return;
+  var r = remainingMs();
+  if (r <= 0) {
+    S.trial = null; S.vpn = 'off';
+    if (S.screen === 'managed' || S.screen === 'wait') go('expired');
+    return;
+  }
+  if (S.screen === 'managed') {
+    var el = document.getElementById('timer'), arc = document.getElementById('arc');
+    if (el) el.textContent = fmt(r);
+    if (arc) { var C = 2 * Math.PI * 88; arc.setAttribute('stroke-dashoffset', String(C * (1 - r / TRIAL_MS))); }
+  }
+}
+
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-go],[data-act],[data-lang-pick]');
+  if (!el || el.disabled) return;
+  if (el.hasAttribute('data-lang-pick')) { setLang(el.getAttribute('data-lang-pick')); return; }
+  if (el.hasAttribute('data-go')) { go(el.getAttribute('data-go')); return; }
+  var a = A[el.getAttribute('data-act')]; if (a) a();
+});
+function setLang(l){ lang = l; try { localStorage.setItem('ot-lang', lang); } catch (e) {} render(); }
+[].forEach.call(document.querySelectorAll('.lang button'), function(b){ b.addEventListener('click', function(){ setLang(b.dataset.lang); }); });
+[].forEach.call(document.querySelectorAll('#scen .chip'), function(b){
+  b.addEventListener('click', function(){
+    scenario = b.dataset.s;
+    [].forEach.call(document.querySelectorAll('#scen .chip'), function(x){ x.setAttribute('aria-pressed', String(x === b)); });
+  });
+});
+document.getElementById('skip').addEventListener('click', function(){
+  if (S.trial && remainingMs() > 10000) { S.trial.deadline = performance.now() + 10000; onTick(); if (S.screen === 'managed') render(); }
+});
+document.getElementById('restart').addEventListener('click', function(){
+  pending.forEach(clearTimeout); pending = []; S = initial(); render();
+});
+
+render();
+tick = setInterval(onTick, 250);
+onTick();
+})();
+</script>
+</body>
+</html>

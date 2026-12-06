@@ -11,6 +11,11 @@ abstract final class AppConfig {
   static const String apiBase =
       String.fromEnvironment('OT_API_BASE', defaultValue: '');
 
+  /// Какой бэкенд: 'alif' — бэкенд команды (backend/ в alif-vpn-web,
+  /// пути /devices, /servers, /sessions); 'tz' — пути раздела 1.7 ТЗ.
+  static const String backend =
+      String.fromEnvironment('OT_BACKEND', defaultValue: 'alif');
+
   /// Сценарий заглушек для показа и ручной проверки экранов:
   /// ok, offline, server_down, no_capacity, slow_agent,
   /// permission_denied, permission_denied_permanently, expired.

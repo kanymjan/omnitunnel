@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config.dart';
+import '../data/api/alif_omni_api.dart';
 import '../data/api/http_omni_api.dart';
 import '../data/api/omni_api.dart';
 import '../platform/byo_store.dart';
@@ -20,10 +21,16 @@ final installationKeysProvider = Provider<InstallationKeys>(
 /// Клиент API. Только для управляемого режима: внутри маршрута BYO
 /// этот провайдер подменён запретом (lib/app/router.dart).
 final omniApiProvider = Provider<OmniApi>(
-  (ref) => HttpOmniApi(
-    base: AppConfig.apiBase,
-    keys: ref.watch(installationKeysProvider),
-  ),
+  (ref) => AppConfig.backend == 'tz'
+      ? HttpOmniApi(
+          base: AppConfig.apiBase,
+          keys: ref.watch(installationKeysProvider),
+        )
+      : AlifOmniApi(
+          base: AppConfig.apiBase,
+          keys: ref.watch(installationKeysProvider),
+          prefs: ref.watch(sharedPrefsProvider),
+        ),
 );
 
 final vpnChannelProvider = Provider<VpnChannel>((ref) => MethodChannelVpn());

@@ -196,7 +196,7 @@ td.num{font-variant-numeric:tabular-nums;color:var(--soft)}
     </article>
     <article class="glass card" id="c-nodes">
       <div class="card-h"><span data-i18n="cNodes">Узлы</span><em class="pill na" data-pill><i></i>—</em></div>
-      <div class="path">GET /nodes</div>
+      <div class="path">GET /servers/</div>
       <div class="value" data-value>—</div>
       <div class="meta" data-meta></div>
       <div class="hist" data-hist></div>
@@ -248,7 +248,7 @@ var T = {
     sumWarn:'Есть сбои', sumWarnT:'Часть сервиса не отвечает — смотрите карточки и события.',
     sumBad:'API недоступен', sumBadT:'Сервер не отвечает. Приложение не сможет выдать доступ.',
     sumWait:'Проверяем…', sumWaitT:'',
-    trialsNoPath:'В разделе 1.7 нет пути для этого числа — согласовать с Evgeniy',
+    trialsNoPath:'В бэкенде нет пути для этого числа', noPath:'нет пути', noPathMeta:'в бэкенде пока нет /health/ready', viaServers:'по ответу /servers/',
     trialsDemo:'демо-число', nodeAlive:'отвечает', nodeDead:'не отвечает', never:'—', ago:'{n} с назад',
     noEvents:'Пока событий нет.', evStart:'Мониторинг запущен', evDown:'{name}: сбой', evUp:'{name}: снова работает',
     evNodeDown:'Узел {name} не отвечает', evNodeUp:'Узел {name} снова отвечает',
@@ -266,7 +266,7 @@ var T = {
     sumWarn:'Үзгүлтүктөр бар', sumWarnT:'Кызматтын бир бөлүгү жооп бербей жатат — карточкаларды жана окуяларды караңыз.',
     sumBad:'API жеткиликсиз', sumBadT:'Сервер жооп бербей жатат. Колдонмо кирүү бере албайт.',
     sumWait:'Текшерип жатабыз…', sumWaitT:'',
-    trialsNoPath:'1.7-бөлүмдө бул сан үчүн жол жок — Evgeniy менен макулдашуу керек',
+    trialsNoPath:'Бэкендде бул сан үчүн жол жок', noPath:'жол жок', noPathMeta:'бэкендде азырынча /health/ready жок', viaServers:'/servers/ жообу боюнча',
     trialsDemo:'демо сан', nodeAlive:'жооп берет', nodeDead:'жооп бербейт', never:'—', ago:'{n} сек мурун',
     noEvents:'Азырынча окуялар жок.', evStart:'Мониторинг иштетилди', evDown:'{name}: үзгүлтүк', evUp:'{name}: кайра иштеп жатат',
     evNodeDown:'{name} түйүнү жооп бербейт', evNodeUp:'{name} түйүнү кайра жооп берет',
@@ -325,12 +325,12 @@ function probe(path){
     .catch(function(){ clearTimeout(to); return { ok:false, code:0, ms:null, res:null }; });
 }
 function realNodes(){
-  return probe('/nodes').then(function(p){
+  return probe('/servers/').then(function(p){
     if (!p.ok || !p.res) return { ok:false, code:p.code, ms:p.ms, list:null };
     return p.res.json().then(function(j){
       var arr = Array.isArray(j) ? j : (j && Array.isArray(j.results) ? j.results : []);
       // Берём только id, подпись и alive. Адреса и прочие поля не читаем и не показываем.
-      var list = arr.map(function(n){ return { id:String(n.id), label:String(n.label || n.id), alive: n.alive === true }; });
+      var list = arr.map(function(n){ return { id:String(n.id), label:String(n.city || n.name || n.label || n.id), alive: n.status ? n.status === 'active' : n.alive === true }; });
       return { ok:true, code:p.code, ms:p.ms, list:list };
     }).catch(function(){ return { ok:false, code:p.code, ms:p.ms, list:null }; });
   });
@@ -344,8 +344,10 @@ function runCheck(){
     : Promise.all([probe('/health/live'), probe('/health/ready'), realNodes(), Promise.resolve(null)]);
   return job.then(function(r){
     var now = new Date();
+    // В бэкенде команды пока нет /health: «жив ли API» видно по ответу /servers/.
+    if (!DEMO && r[0].code === 404) r[0] = { ok: r[2].ok, code: r[2].code, ms: r[2].ms, via: 'servers' };
     record('live', r[0].ok ? 'ok' : 'bad', r[0], 'cLive');
-    record('ready', r[1].ok ? 'ok' : 'bad', r[1], 'cReady');
+    record('ready', !DEMO && r[1].code === 404 ? 'na' : (r[1].ok ? 'ok' : 'bad'), r[1], 'cReady');
     var nr = r[2], nState = 'bad';
     if (nr.ok && nr.list) {
       var aliveN = nr.list.filter(function(n){ return n.alive; }).length;
@@ -373,7 +375,7 @@ function record(key, state, res, nameKey){
     pushEvent(good ? 'ok' : (state === 'warn' ? 'warn' : 'bad'), good ? 'evUp' : 'evDown', { name:'@' + nameKey });
   }
   push(key, state);
-  last[key] = { state:state, code:res.code, ms:res.ms, alive:res.alive, total:res.total };
+  last[key] = { state:state, code:res.code, ms:res.ms, alive:res.alive, total:res.total, via:res.via };
 }
 function pushEvent(kind, key, vars){ events.unshift({ at:new Date(), kind:kind, key:key, vars:vars || {} }); if (events.length > 50) events.pop(); }
 
@@ -386,15 +388,22 @@ function renderHist(card, arr){
   arr.forEach(function(s){ html += '<b class="' + (s === 'none' ? '' : s) + '"></b>'; });
   h.innerHTML = html;
   var up = $('[data-up]', card); if (!up) return;
-  var counted = arr.filter(function(s){ return s !== 'none'; });
+  var counted = arr.filter(function(s){ return s !== 'none' && s !== 'na'; });
   up.textContent = counted.length ? Math.round(counted.filter(function(s){ return s === 'ok'; }).length / counted.length * 100) + '%' : '';
 }
 function renderHealth(id, key){
   var card = $('#' + id), l = last[key];
   if (!l) return;
+  if (l.state === 'na') {
+    pill($('[data-pill]', card), 'na', t('noPath'));
+    $('[data-value]', card).textContent = '—';
+    $('[data-meta]', card).textContent = t('noPathMeta');
+    renderHist(card, checks[key]);
+    return;
+  }
   pill($('[data-pill]', card), l.state === 'ok' ? 'ok' : 'bad', l.state === 'ok' ? t('up') : (l.code ? t('down') : t('noResp')));
   $('[data-value]', card).innerHTML = l.ms != null ? l.ms + '<small>' + t('ms') + '</small>' : '—';
-  $('[data-meta]', card).textContent = l.code ? 'HTTP ' + l.code : t('noResp');
+  $('[data-meta]', card).textContent = (l.code ? 'HTTP ' + l.code : t('noResp')) + (l.via ? ' · ' + t('viaServers') : '');
   renderHist(card, checks[key]);
 }
 function render(){
@@ -470,7 +479,7 @@ function render(){
   var icon = $('#sumIcon'), st, title, text;
   if (!last.live) { st = 'warn'; title = t('sumWait'); text = ''; }
   else if (last.live.state !== 'ok') { st = 'bad'; title = t('sumBad'); text = t('sumBadT'); }
-  else if (last.ready.state !== 'ok' || last.nodes.state !== 'ok') { st = 'warn'; title = t('sumWarn'); text = t('sumWarnT'); }
+  else if ((last.ready.state !== 'ok' && last.ready.state !== 'na') || last.nodes.state !== 'ok') { st = 'warn'; title = t('sumWarn'); text = t('sumWarnT'); }
   else { st = 'ok'; title = t('sumOk'); text = t('sumOkT'); }
   icon.className = 'big ' + st + '-bg';
   icon.innerHTML = st === 'ok'
