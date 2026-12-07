@@ -52,9 +52,11 @@ Future<ProviderContainer> pumpApp(
   bool registered = true,
   String? location,
   ManagedTiming timing = testTiming,
+  Size physicalSize = const Size(1236, 2700),
+  double devicePixelRatio = 3.0,
 }) async {
-  tester.view.physicalSize = const Size(1236, 2700);
-  tester.view.devicePixelRatio = 3.0;
+  tester.view.physicalSize = physicalSize;
+  tester.view.devicePixelRatio = devicePixelRatio;
   addTearDown(tester.view.reset);
 
   SharedPreferences.setMockInitialValues({

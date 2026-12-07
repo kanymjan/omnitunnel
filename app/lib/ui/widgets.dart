@@ -472,7 +472,7 @@ class InfoRows extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Text(rows[i].$1, style: OtType.rowLabel),
+                    Flexible(child: Text(rows[i].$1, style: OtType.rowLabel)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Align(
@@ -569,30 +569,49 @@ class OtScaffold extends StatelessWidget {
                 if (hasHeader)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      children: [
-                        if (onBack != null) ...[
-                          GlassIconButton(
-                            icon: Icons.arrow_back_ios_new_rounded,
-                            tooltip: l.commonBack,
-                            onPressed: onBack!,
-                          ),
-                          const SizedBox(width: 12),
+                    // Шапка растёт со шрифтом не больше чем в 1.5 раза:
+                    // иначе на маленьком экране кнопки и название не влезают.
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.5,
+                      child: Row(
+                        children: [
+                          if (onBack != null) ...[
+                            GlassIconButton(
+                              icon: Icons.arrow_back_ios_new_rounded,
+                              tooltip: l.commonBack,
+                              onPressed: onBack!,
+                            ),
+                            const SizedBox(width: 12),
+                          ],
+                          if (leading != null && title == null)
+                            // Без заголовка значок со словом занимает всю ширину
+                            // и сам сжимается, если не помещается.
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: leading!,
+                              ),
+                            )
+                          else ...[
+                            if (leading != null) ...[
+                              leading!,
+                              const SizedBox(width: 10),
+                            ],
+                            Expanded(
+                              child: title == null
+                                  ? const SizedBox()
+                                  : Text(title!,
+                                      style: OtType.headerTitle,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis),
+                            ),
+                          ],
+                          if (trailing != null) ...[
+                            const SizedBox(width: 10),
+                            trailing!,
+                          ],
                         ],
-                        if (leading != null) ...[
-                          leading!,
-                          const SizedBox(width: 10),
-                        ],
-                        Expanded(
-                          child: title == null
-                              ? const SizedBox()
-                              : Text(title!,
-                                  style: OtType.headerTitle,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis),
-                        ),
-                        if (trailing != null) trailing!,
-                      ],
+                      ),
                     ),
                   ),
                 Expanded(

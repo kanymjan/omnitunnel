@@ -156,7 +156,8 @@ class _SavedConfig extends StatelessWidget {
                       ],
                     ),
                   ),
-                  StatusPill(label: pillLabel, kind: pillKind),
+                  const SizedBox(width: 8),
+                  Flexible(child: StatusPill(label: pillLabel, kind: pillKind)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -198,7 +199,7 @@ class _SavedConfig extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Text(label, style: OtType.rowLabel),
+            Flexible(child: Text(label, style: OtType.rowLabel)),
             const SizedBox(width: 12),
             Expanded(
               child: Align(alignment: Alignment.centerRight, child: value),

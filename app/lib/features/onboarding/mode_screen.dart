@@ -19,7 +19,12 @@ class ModeScreen extends StatelessWidget {
         children: [
           const TunnelLogo(size: 34),
           const SizedBox(width: 10),
-          Text(l.appName, style: OtType.wordmark()),
+          Flexible(
+            child: Text(l.appName,
+                style: OtType.wordmark(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+          ),
         ],
       ),
       trailing: GlassIconButton(
