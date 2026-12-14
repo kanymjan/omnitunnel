@@ -50,11 +50,25 @@ class TrialInfo {
 
 /// GET /nodes: только грубый признак живых узлов. Нет внутреннего IP.
 class NodeInfo {
-  const NodeInfo({required this.id, required this.label, required this.alive});
+  const NodeInfo({
+    required this.id,
+    required this.label,
+    required this.alive,
+    this.load,
+    this.host,
+    this.port,
+  });
 
   final String id;
   final String label;
   final bool alive;
+
+  /// Загрузка сервера 0…1, если сервер её сообщает. Для умного выбора.
+  final double? load;
+
+  /// Публичный адрес сервера для замера времени ответа. Не внутренний IP.
+  final String? host;
+  final int? port;
 
   factory NodeInfo.fromJson(Map<String, Object?> j) => NodeInfo(
         id: '${j['id']}',

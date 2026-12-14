@@ -10,6 +10,7 @@ import '../../data/api/models.dart';
 import '../../data/api/omni_api.dart';
 import '../../platform/vpn_channel.dart';
 import '../../ui/failure_view.dart';
+import 'server_picker.dart';
 
 enum ManagedPhase {
   loading,
@@ -33,6 +34,10 @@ class ManagedViewState {
     this.slow = false,
     this.busy = false,
     this.nodesAvailable = true,
+    this.pickReason,
+    this.autoServer = false,
+    this.switching = false,
+    this.switchedTo,
   });
 
   final ManagedPhase phase;
@@ -47,6 +52,16 @@ class ManagedViewState {
   final bool slow;
   final bool busy;
   final bool nodesAvailable;
+
+  /// Почему выбран этот сервер (умный выбор). null — выбор не делался.
+  final PickReason? pickReason;
+  final bool autoServer;
+
+  /// Идёт переключение на сервер лучше.
+  final bool switching;
+
+  /// На какой сервер приложение само переключилось последним.
+  final String? switchedTo;
 }
 
 /// Управляемый режим (MOB-101, MOB-302, MOB-501).
@@ -60,12 +75,14 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
   late OmniApi _api;
   late VpnChannel _vpn;
   late ManagedTiming _timing;
+  late ServerPicker _picker;
 
   bool _disposed = false;
   StreamSubscription<TunnelStatus>? _tunnelSub;
   Timer? _ticker;
   Timer? _resyncTimer;
   Timer? _delayTimer;
+  Timer? _pickTimer;
   Completer<void>? _delayDone;
 
   final Stopwatch _sinceSync = Stopwatch();
@@ -75,6 +92,11 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
   TrialInfo? _trial;
   PeerInfo? _peer;
   String? _serverLabel;
+  String? _serverId;
+  PickReason? _pickReason;
+  bool _switching = false;
+  bool _picking = false;
+  String? _switchedTo;
   bool _nodesAlive = true;
   TunnelStatus _tunnel = TunnelStatus.disconnected;
 
@@ -97,6 +119,7 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
     _api = ref.watch(omniApiProvider);
     _vpn = ref.watch(vpnChannelProvider);
     _timing = ref.watch(managedTimingProvider);
+    _picker = ref.watch(serverPickerProvider);
     ref.onDispose(_dispose);
     Future.microtask(_start);
     return const ManagedViewState(phase: ManagedPhase.loading);
@@ -106,6 +129,7 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
     _disposed = true;
     _tunnelSub?.cancel();
     _stopTimers();
+    _pickTimer?.cancel();
     _delayTimer?.cancel();
     final done = _delayDone;
     if (done != null && !done.isCompleted) done.complete();
@@ -144,12 +168,93 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
     }
   }
 
+  bool get _auto => ref.read(settingsProvider).autoServer;
+
   Future<void> _loadNodes() async {
     final nodes = await _api.getNodes();
     if (_disposed) return;
     final alive = nodes.where((n) => n.alive).toList();
     _nodesAlive = alive.isNotEmpty;
-    _serverLabel = alive.isEmpty ? null : alive.first.label;
+    if (alive.isEmpty) {
+      _serverId = null;
+      _serverLabel = null;
+      return;
+    }
+    if (!_auto) {
+      // Без умного выбора — первый живой сервер, как раньше.
+      _serverId = alive.first.id;
+      _serverLabel = alive.first.label;
+      _pickReason = null;
+      return;
+    }
+    final pick = await _picker.evaluate(nodes);
+    if (_disposed || pick == null) return;
+    _serverId = pick.best.id;
+    _serverLabel = pick.best.label;
+    _pickReason = pick.reason;
+  }
+
+  // ---------------------------------------------------------- smart pick
+
+  /// Пока VPN подключён, раз в [ManagedTiming.pickEvery] ищем сервер лучше.
+  void _ensurePickTimer() {
+    _pickTimer ??= Timer.periodic(_timing.pickEvery, (_) => _autoCheck());
+  }
+
+  Future<void> _autoCheck() async {
+    if (_disposed || !_auto || _busy || _switching || _picking) return;
+    if (_tunnel != TunnelStatus.connected) return;
+    if (_trial?.state != TrialState.active) return;
+    final current = _serverId;
+    if (current == null) return;
+    _picking = true;
+    try {
+      final nodes = await _api.getNodes();
+      if (_disposed) return;
+      final pick = await _picker.evaluate(nodes);
+      if (_disposed || pick == null) return;
+      if (_picker.shouldSwitch(current, pick)) {
+        await _switchTo(pick);
+      } else if (pick.best.id == current) {
+        _pickReason = pick.reason;
+        _render();
+      }
+    } on ApiFailure {
+      // Список серверов не пришёл — остаёмся на текущем.
+    } finally {
+      _picking = false;
+    }
+  }
+
+  Future<void> _switchTo(PickResult pick) async {
+    if (_busy) return;
+    _busy = true;
+    _switching = true;
+    _render();
+    final oldPeer = _peer;
+    try {
+      await _vpn.disconnect();
+      if (oldPeer != null) {
+        try {
+          await _api.deletePeer(oldPeer.id);
+        } on ApiFailure {
+          // Старый узел снимет пир сам по сроку.
+        }
+      }
+      _peer = null;
+      _serverId = pick.best.id;
+      _serverLabel = pick.best.label;
+      _pickReason = pick.reason;
+      _switchedTo = pick.best.label;
+      if (_disposed || _trial?.state != TrialState.active) return;
+      await _connectPeer();
+    } on ApiFailure catch (e) {
+      _fail(failureFromApi(e));
+    } finally {
+      _switching = false;
+      _busy = false;
+      _render();
+    }
   }
 
   // ---------------------------------------------------------- server time
@@ -231,6 +336,7 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
 
   void _onTunnel(TunnelStatus s) {
     _tunnel = s;
+    if (s == TunnelStatus.connected) _ensurePickTimer();
     _render();
   }
 
@@ -254,7 +360,7 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
       }
       _trialKey ??= newIdempotencyKey();
       try {
-        await _api.createTrial(idempotencyKey: _trialKey!);
+        await _api.createTrial(idempotencyKey: _trialKey!, nodeId: _serverId);
       } on ApiRejected catch (e) {
         // Выдача уже есть: сервер вернул 403. Берём её состояние, вторую не просим.
         if (e.code != 'TRIAL_EXISTS') rethrow;
@@ -319,7 +425,15 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
     _render();
     try {
       _peerKey ??= newIdempotencyKey();
-      final peer = await _api.createPeer(idempotencyKey: _peerKey!);
+      final PeerInfo peer;
+      try {
+        peer = await _api.createPeer(idempotencyKey: _peerKey!, nodeId: _serverId);
+      } on ApiFailure {
+        // Сервер не дал подключиться — в следующий раз умный выбор учтёт это.
+        final id = _serverId;
+        if (id != null) _picker.recordFailure(id);
+        rethrow;
+      }
       if (_disposed) return;
       _peer = peer;
       _peerKey = null;
@@ -327,6 +441,7 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
         peerId: peer.id,
         tunnelAddress: peer.tunnelAddress,
         serverConfig: peer.serverConfig,
+        split: ref.read(settingsProvider).split,
       ));
     } finally {
       _connectingPeer = false;
@@ -397,7 +512,7 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
       return switch (_tunnel) {
         TunnelStatus.connected => ManagedPhase.connected,
         TunnelStatus.connecting => ManagedPhase.connecting,
-        TunnelStatus.disconnected => _connectingPeer
+        TunnelStatus.disconnected => _connectingPeer || _switching
             ? ManagedPhase.connecting
             : ManagedPhase.activeDisconnected,
       };
@@ -416,6 +531,10 @@ class ManagedController extends AutoDisposeNotifier<ManagedViewState> {
       slow: _slow,
       busy: _busy,
       nodesAvailable: _nodesAlive,
+      pickReason: _pickReason,
+      autoServer: _auto,
+      switching: _switching,
+      switchedTo: _switchedTo,
     );
   }
 }

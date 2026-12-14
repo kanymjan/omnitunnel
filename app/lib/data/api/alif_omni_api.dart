@@ -182,6 +182,10 @@ class AlifOmniApi implements OmniApi {
             id: '${_map(e)['id']}',
             label: '${_map(e)['city'] ?? _map(e)['name'] ?? _map(e)['id']}',
             alive: _map(e)['status'] == 'active',
+            load: (_map(e)['current_load_percent'] as num?) == null
+                ? null
+                : (_map(e)['current_load_percent']! as num).toDouble() / 100,
+            host: _map(e)['endpoint'] as String?,
           ),
     ];
     // Сервер отдаёт список по возрастанию нагрузки: берём первый живой.
@@ -192,27 +196,29 @@ class AlifOmniApi implements OmniApi {
   }
 
   @override
-  Future<TrialInfo> createTrial({required String idempotencyKey}) async {
+  Future<TrialInfo> createTrial(
+      {required String idempotencyKey, String? nodeId}) async {
     final started = _trialStarted();
     if (started != null) {
       // Выдача на эту установку уже была: вторую не просим (как 403 по ТЗ).
       throw const ApiRejected(403, 'TRIAL_EXISTS');
     }
-    final r = await _createSession(idempotencyKey);
+    final r = await _createSession(idempotencyKey, nodeId);
     final startedAt = DateTime.parse('${r.session['started_at']}').toUtc();
     await _prefs.setString(kTrialStarted, startedAt.toIso8601String());
     return _trialAt(startedAt, r.serverTime);
   }
 
   @override
-  Future<PeerInfo> createPeer({required String idempotencyKey}) async {
+  Future<PeerInfo> createPeer(
+      {required String idempotencyKey, String? nodeId}) async {
     final id = _prefs.getString(kSessionId);
     final cfg = _prefs.getString(kSessionConfig);
     if (id != null && cfg != null) {
       return _peerFrom(id, _map(jsonDecode(cfg)));
     }
     // Сессия была закрыта (отключение), а окно доступа ещё идёт: новая сессия.
-    final r = await _createSession(idempotencyKey);
+    final r = await _createSession(idempotencyKey, nodeId);
     return _peerFrom('${r.session['id']}', _map(r.session['configuration']));
   }
 
@@ -266,9 +272,9 @@ class AlifOmniApi implements OmniApi {
   // ------------------------------------------------------------- helpers
 
   Future<({Map<String, Object?> session, DateTime serverTime})> _createSession(
-      String idempotencyKey) async {
-    if (_serverId == null) await getNodes();
-    final server = _serverId;
+      String idempotencyKey, String? nodeId) async {
+    if (nodeId == null && _serverId == null) await getNodes();
+    final server = nodeId ?? _serverId;
     if (server == null) throw const ApiRejected(403, 'NO_CAPACITY');
     final deviceId = _prefs.getString(kDeviceId);
     if (deviceId == null) throw const ApiRejected(401);

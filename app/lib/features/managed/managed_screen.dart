@@ -11,8 +11,10 @@ import '../../ui/nav.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../onboarding/privacy_screen.dart';
+import '../settings/apps_screen.dart';
 import 'managed_controller.dart';
 import 'managed_widgets.dart';
+import 'server_picker.dart';
 
 /// Вход в управляемый режим. Без согласия — сценарий A:
 /// текст о приватности, затем согласие, затем регистрация.
@@ -155,8 +157,11 @@ class _ManagedMain extends ConsumerWidget {
                 title: l.managedPreparing, body: l.managedPreparingBody);
         actions = [GhostButton(label: l.commonCancel, onPressed: c.cancel)];
       case ManagedPhase.connecting:
-        body = WaitingView(
-            title: l.managedConnecting, body: l.managedConnectingBody);
+        body = s.switching
+            ? WaitingView(
+                title: l.managedSwitching, body: l.managedSwitchingBody)
+            : WaitingView(
+                title: l.managedConnecting, body: l.managedConnectingBody);
         actions = [SecondaryButton(label: l.commonCancel, onPressed: c.cancel)];
       case ManagedPhase.connected:
         body = Column(
@@ -177,11 +182,54 @@ class _ManagedMain extends ConsumerWidget {
             const SizedBox(height: 16),
             Text(l.managedServerClockNote,
                 textAlign: TextAlign.center, style: OtType.bodySmall),
+            if (s.switchedTo != null) ...[
+              const SizedBox(height: 14),
+              Row(
+                key: const Key('auto-switched'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.auto_awesome_rounded,
+                      size: 18, color: OtColors.successText),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(l.managedSwitched,
+                        textAlign: TextAlign.center,
+                        style: OtType.bodySmall
+                            .copyWith(color: OtColors.successText)),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 18),
             InfoRows(rows: [
               if (s.serverLabel != null) (l.managedServer, rowValue(s.serverLabel!)),
+              if (s.autoServer && s.pickReason != null)
+                (
+                  l.managedAutoPick,
+                  Row(
+                    key: const Key('auto-reason'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.auto_awesome_rounded,
+                          size: 16, color: OtColors.accentLight),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: rowValue(switch (s.pickReason!) {
+                          PickReason.fastest => l.managedReasonFastest,
+                          PickReason.leastLoaded => l.managedReasonLeastLoaded,
+                          PickReason.balanced => l.managedReasonBalanced,
+                          PickReason.onlyOne => l.managedReasonOnlyOne,
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
               if (s.tunnelAddress != null)
                 (l.managedTunnelAddress, rowValue(s.tunnelAddress!)),
+              (
+                l.managedThroughVpn,
+                rowValue(splitSummary(l, ref.watch(settingsProvider).split)),
+              ),
             ]),
           ],
         );

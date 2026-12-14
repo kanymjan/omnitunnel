@@ -54,6 +54,8 @@ Future<ProviderContainer> pumpApp(
   ManagedTiming timing = testTiming,
   Size physicalSize = const Size(1236, 2700),
   double devicePixelRatio = 3.0,
+  FakeServerProbe? probe,
+  bool autoServer = true,
 }) async {
   tester.view.physicalSize = physicalSize;
   tester.view.devicePixelRatio = devicePixelRatio;
@@ -63,6 +65,7 @@ Future<ProviderContainer> pumpApp(
     if (lang != null) SettingsController.kLang: lang,
     if (consent) SettingsController.kConsent: kConsentVersion,
     if (registered) SettingsController.kRegistered: true,
+    if (!autoServer) SettingsController.kAutoServer: false,
   });
   final prefs = await SharedPreferences.getInstance();
 
@@ -77,6 +80,8 @@ Future<ProviderContainer> pumpApp(
             .overrideWithValue(byo ?? FakeByoStore(latency: Duration.zero)),
         reduceMotionProvider.overrideWithValue(true),
         managedTimingProvider.overrideWithValue(timing),
+        serverProbeProvider.overrideWithValue(probe ?? FakeServerProbe()),
+        appListProvider.overrideWithValue(const FakeAppList()),
       ],
       child: const OmniTunnelApp(),
     ),

@@ -8,6 +8,7 @@ import '../features/managed/managed_screen.dart';
 import '../features/onboarding/language_screen.dart';
 import '../features/onboarding/mode_screen.dart';
 import '../features/onboarding/privacy_screen.dart';
+import '../features/settings/apps_screen.dart';
 import '../features/settings/settings_screen.dart';
 import 'settings.dart';
 
@@ -20,6 +21,7 @@ abstract final class Routes {
   static const byoQr = '/byo/qr';
   static const settings = '/settings';
   static const settingsPrivacy = '/settings/privacy';
+  static const settingsApps = '/settings/apps';
 }
 
 /// Управляемый режим и BYO — два отдельных ShellRoute, у каждого свой
@@ -55,6 +57,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'privacy',
             builder: (context, state) => const PrivacyScreen(),
+          ),
+          GoRoute(
+            path: 'apps',
+            builder: (context, state) => const AppsScreen(),
           ),
         ],
       ),

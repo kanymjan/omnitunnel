@@ -8,10 +8,47 @@ enum TunnelStatus { disconnected, connecting, connected }
 
 enum VpnPermission { granted, denied, deniedPermanently }
 
+/// Какие приложения идут через VPN (split tunneling).
+enum SplitMode {
+  /// Все приложения.
+  all,
+
+  /// Все, кроме выбранных: например, банк работает напрямую.
+  exclude,
+
+  /// Только выбранные: остальные приложения идут напрямую.
+  only;
+
+  static SplitMode parse(String? raw) => switch (raw) {
+        'exclude' => exclude,
+        'only' => only,
+        _ => all,
+      };
+}
+
+/// Настройка split tunneling. Kotlin применяет её в VpnService.Builder:
+/// exclude → addDisallowedApplication, only → addAllowedApplication.
+class SplitTunnel {
+  const SplitTunnel({this.mode = SplitMode.all, this.apps = const {}});
+
+  static const everything = SplitTunnel();
+
+  final SplitMode mode;
+
+  /// Имена пакетов, например com.mbank.app.
+  final Set<String> apps;
+
+  /// Что реально уйдёт в Kotlin: пустой список при exclude — это «все».
+  Map<String, Object?> toMap() => {
+        'split': mode == SplitMode.exclude && apps.isEmpty ? 'all' : mode.name,
+        'apps': mode == SplitMode.all ? const <String>[] : (apps.toList()..sort()),
+      };
+}
+
 /// Что передать Kotlin при connect. Состав полей — допущение,
 /// его нужно согласовать с Sohipjon (MOB-101 / MOB-301).
 class TunnelRequest {
-  const TunnelRequest._(this.mode, this.params);
+  const TunnelRequest._(this.mode, this.params, [this.split = SplitTunnel.everything]);
 
   /// Управляемая выдача: публичный конфиг сервера и туннельный адрес из POST /peers.
   /// Закрытый ключ клиента Flutter не видит: он в Keystore.
@@ -19,20 +56,26 @@ class TunnelRequest {
     required String peerId,
     required String tunnelAddress,
     required Map<String, Object?> serverConfig,
+    SplitTunnel split = SplitTunnel.everything,
   }) =>
-      TunnelRequest._('managed', {
-        'peerId': peerId,
-        'tunnelAddress': tunnelAddress,
-        'serverConfig': serverConfig,
-      });
+      TunnelRequest._(
+          'managed',
+          {
+            'peerId': peerId,
+            'tunnelAddress': tunnelAddress,
+            'serverConfig': serverConfig,
+          },
+          split);
 
   /// BYO: Kotlin сам берёт сохранённый зашифрованный конфиг.
-  factory TunnelRequest.byo() => const TunnelRequest._('byo', {});
+  factory TunnelRequest.byo({SplitTunnel split = SplitTunnel.everything}) =>
+      TunnelRequest._('byo', const {}, split);
 
   final String mode;
   final Map<String, Object?> params;
+  final SplitTunnel split;
 
-  Map<String, Object?> toMap() => {'mode': mode, ...params};
+  Map<String, Object?> toMap() => {'mode': mode, ...params, ...split.toMap()};
 }
 
 /// Контракт method channel со стороны Kotlin (раздел 1.8):

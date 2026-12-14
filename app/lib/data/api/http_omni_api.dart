@@ -95,12 +95,15 @@ class HttpOmniApi implements OmniApi {
   }
 
   @override
-  Future<TrialInfo> createTrial({required String idempotencyKey}) async =>
+  // По ТЗ узел выбирает сервер: nodeId здесь не отправляется.
+  Future<TrialInfo> createTrial(
+          {required String idempotencyKey, String? nodeId}) async =>
       TrialInfo.fromJson(
           _map(await _send('POST', 'trials', idempotencyKey: idempotencyKey)));
 
   @override
-  Future<PeerInfo> createPeer({required String idempotencyKey}) async =>
+  Future<PeerInfo> createPeer(
+          {required String idempotencyKey, String? nodeId}) async =>
       PeerInfo.fromJson(
           _map(await _send('POST', 'peers', idempotencyKey: idempotencyKey)));
 

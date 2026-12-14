@@ -5,6 +5,8 @@ import '../core/config.dart';
 import '../data/api/alif_omni_api.dart';
 import '../data/api/http_omni_api.dart';
 import '../data/api/omni_api.dart';
+import '../features/managed/server_picker.dart';
+import '../platform/app_list.dart';
 import '../platform/byo_store.dart';
 import '../platform/installation_keys.dart';
 import '../platform/vpn_channel.dart';
@@ -35,6 +37,22 @@ final omniApiProvider = Provider<OmniApi>(
 
 final vpnChannelProvider = Provider<VpnChannel>((ref) => MethodChannelVpn());
 
+/// Замер времени ответа серверов для умного выбора.
+final serverProbeProvider =
+    Provider<ServerProbe>((ref) => const TcpServerProbe());
+
+/// Один на всё приложение: оценки серверов копятся между экранами.
+final serverPickerProvider = Provider<ServerPicker>(
+  (ref) => ServerPicker(
+    probe: ref.watch(serverProbeProvider),
+    prefs: ref.watch(sharedPrefsProvider),
+  ),
+);
+
+/// Список приложений телефона для выбора «что идёт через VPN».
+final appListProvider =
+    Provider<AppListSource>((ref) => const MethodChannelAppList());
+
 final byoStoreProvider =
     Provider<ByoConfigStore>((ref) => const MethodChannelByoStore());
 
@@ -48,6 +66,7 @@ class ManagedTiming {
     this.slowAfter = const Duration(seconds: 20),
     this.resync = const Duration(seconds: 30),
     this.tick = const Duration(seconds: 1),
+    this.pickEvery = const Duration(seconds: 60),
   });
 
   /// Как часто спрашивать GET /trials/current, пока идёт PROVISIONING.
@@ -61,6 +80,9 @@ class ManagedTiming {
 
   /// Шаг перерисовки обратного отсчёта.
   final Duration tick;
+
+  /// Как часто, пока VPN подключён, искать сервер лучше.
+  final Duration pickEvery;
 }
 
 final managedTimingProvider =

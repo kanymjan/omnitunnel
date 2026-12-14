@@ -113,3 +113,40 @@ flutter run --dart-define=OT_FAKES=false --dart-define=OT_API_BASE=http://10.0.2
 
 **Закрытый ключ в ответе не нужен и Flutter его не читает.**
 Камеру для QR и выбор файла открывает Kotlin.
+
+## 3. Приложения через VPN (split tunneling) — для того, кто делает Kotlin
+
+Пользователь выбирает в настройках, какие приложения идут через VPN.
+Выбор хранится только на телефоне (`ot.split.mode`, `ot.split.apps`) и на
+сервер не отправляется.
+
+### `connect` — новые поля (оба режима: managed и byo)
+
+| Поле | Значения | Что сделать в `VpnService.Builder` |
+|---|---|---|
+| `split` | `"all"` | ничего: весь трафик через туннель |
+| | `"exclude"` | `addDisallowedApplication(pkg)` для каждого из `apps` |
+| | `"only"` | `addAllowedApplication(pkg)` для каждого из `apps` |
+| `apps` | список имён пакетов, по алфавиту | пакет, которого нет на телефоне (`NameNotFoundException`), пропустить |
+
+Пример: `{"mode": "byo", "split": "exclude", "apps": ["kg.mbank"]}`.
+В режиме `only` трафик остальных приложений идёт мимо туннеля, поэтому VPN
+не тратит на них трафик. Смена выбора применяется при следующем `connect`.
+
+### `omnitunnel/apps` — список приложений
+
+| Метод | Ответ |
+|---|---|
+| `listApps` | `[{"package": "kg.mbank", "label": "MBANK"}, …]` |
+
+Только приложения с иконкой на рабочем столе. В манифесте —
+`<queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>`;
+разрешение `QUERY_ALL_PACKAGES` не нужно. Иконки пока не передаются.
+
+## 4. Умный выбор сервера
+
+Приложение само замеряет серверы (TCP-подключение к `endpoint` из `/servers/`),
+учитывает `current_load_percent` и прошлые сбои и передаёт выбранный
+`server_id` в `POST /sessions/`. Пока VPN подключён, раз в минуту ищет сервер
+лучше и переключается, если он лучше на 20% две проверки подряд.
+Код: `lib/features/managed/server_picker.dart`. Бэкенду ничего менять не нужно.

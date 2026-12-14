@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/providers.dart';
+import '../features/managed/server_picker.dart';
+import '../platform/app_list.dart';
 import '../platform/byo_store.dart';
 import '../platform/installation_keys.dart';
 import '../platform/vpn_channel.dart';
@@ -21,7 +23,11 @@ enum FakeScenario {
   slowAgent,
   permissionDenied,
   permissionDeniedPermanently,
-  expired;
+  expired,
+
+  /// Во время подключения другой сервер становится заметно быстрее —
+  /// для показа умного выбора сервера.
+  betterServer;
 
   static FakeScenario parse(String raw) => switch (raw) {
         'offline' => offline,
@@ -31,6 +37,7 @@ enum FakeScenario {
         'permission_denied' => permissionDenied,
         'permission_denied_permanently' => permissionDeniedPermanently,
         'expired' => expired,
+        'better_server' => betterServer,
         _ => ok,
       };
 }
@@ -75,6 +82,15 @@ class FakeOmniApi implements OmniApi {
   PeerInfo? _peer;
   DateTime? _requestedAt;
 
+  /// К каким серверам подключалось приложение — для тестов умного выбора.
+  final List<String> peerNodes = [];
+
+  static const nodes = [
+    NodeInfo(id: 'bish-1', label: 'Бишкек', alive: true, load: 0.35),
+    NodeInfo(id: 'ala-1', label: 'Алматы', alive: true, load: 0.20),
+    NodeInfo(id: 'tas-1', label: 'Ташкент', alive: true, load: 0.60),
+  ];
+
   Future<void> _net(String call) async {
     calls.add(call);
     await _wait(latency);
@@ -118,11 +134,12 @@ class FakeOmniApi implements OmniApi {
   @override
   Future<List<NodeInfo>> getNodes() async {
     await _net('GET /nodes');
-    return const [NodeInfo(id: 'ala-1', label: 'Алматы', alive: true)];
+    return nodes;
   }
 
   @override
-  Future<TrialInfo> createTrial({required String idempotencyKey}) async {
+  Future<TrialInfo> createTrial(
+      {required String idempotencyKey, String? nodeId}) async {
     await _net('POST /trials');
     if (scenario == FakeScenario.noCapacity) {
       throw const ApiRejected(403, 'NO_CAPACITY');
@@ -149,16 +166,20 @@ class FakeOmniApi implements OmniApi {
   }
 
   @override
-  Future<PeerInfo> createPeer({required String idempotencyKey}) async {
+  Future<PeerInfo> createPeer(
+      {required String idempotencyKey, String? nodeId}) async {
     await _net('POST /peers');
     if (_trial == null || _advance().state != TrialState.active) {
       throw const ApiRejected(403, 'NO_ACTIVE_TRIAL');
     }
-    return _peer ??= const PeerInfo(
-      id: 'peer-1',
-      tunnelAddress: '10.8.0.12',
+    final node = nodeId ?? nodes.first.id;
+    if (_peer != null) return _peer!;
+    peerNodes.add(node);
+    return _peer = PeerInfo(
+      id: 'peer-${peerNodes.length}',
+      tunnelAddress: '10.8.0.${11 + peerNodes.length}',
       serverConfig: {
-        'endpoint': 'ala-1.example.invalid:51820',
+        'endpoint': '$node.example.invalid:51820',
         'public_key': 'SERVER_PUBLIC_KEY',
       },
     );
@@ -191,6 +212,9 @@ class FakeVpnChannel implements VpnChannel {
   final Duration? connectDelay;
 
   final List<String> calls = [];
+
+  /// Последний запрос connect — для проверки split tunneling.
+  TunnelRequest? lastRequest;
   final StreamController<TunnelStatus> _ctrl = StreamController.broadcast();
   TunnelStatus _status;
   int _attempt = 0;
@@ -214,6 +238,7 @@ class FakeVpnChannel implements VpnChannel {
   @override
   Future<void> connect(TunnelRequest request) async {
     calls.add('connect:${request.mode}');
+    lastRequest = request;
     final attempt = ++_attempt;
     _emit(TunnelStatus.connecting);
     final d = connectDelay;
@@ -322,8 +347,57 @@ class FakeByoStore implements ByoConfigStore {
   }
 }
 
+/// Примерный список приложений телефона.
+class FakeAppList implements AppListSource {
+  const FakeAppList();
+
+  static const apps = [
+    InstalledApp(packageName: 'kg.mbank', label: 'MBANK'),
+    InstalledApp(packageName: 'kg.optima24', label: 'Optima24'),
+    InstalledApp(packageName: 'kg.bakai24', label: 'Bakai24'),
+    InstalledApp(packageName: 'com.instagram.android', label: 'Instagram'),
+    InstalledApp(packageName: 'org.telegram.messenger', label: 'Telegram'),
+    InstalledApp(packageName: 'com.whatsapp', label: 'WhatsApp'),
+    InstalledApp(packageName: 'com.google.android.youtube', label: 'YouTube'),
+    InstalledApp(packageName: 'com.android.chrome', label: 'Chrome'),
+    InstalledApp(packageName: 'com.zhiliaoapp.musically', label: 'TikTok'),
+    InstalledApp(packageName: 'ru.dublgis.dgismobile', label: '2ГИС'),
+  ];
+
+  @override
+  Future<List<InstalledApp>> load() async =>
+      [...apps]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+}
+
+/// Замер серверов без сети. Время ответа задано заранее; в сценарии
+/// [FakeScenario.betterServer] Алматы со второй проверки становится быстрее всех.
+class FakeServerProbe implements ServerProbe {
+  FakeServerProbe({this.scenario = FakeScenario.ok, Map<String, int>? ms})
+      : ms = ms ?? {'bish-1': 60, 'ala-1': 140, 'tas-1': 220};
+
+  final FakeScenario scenario;
+  final Map<String, int> ms;
+  int rounds = 0;
+
+  @override
+  bool canMeasure(NodeInfo node) => true;
+
+  @override
+  Future<Duration?> measure(NodeInfo node) async {
+    if (node.id == FakeOmniApi.nodes.first.id) rounds++;
+    if (scenario == FakeScenario.betterServer && rounds >= 2) ms['ala-1'] = 20;
+    final v = ms[node.id];
+    return v == null ? null : Duration(milliseconds: v);
+  }
+}
+
 /// Подмены провайдеров для сборки на заглушках.
 List<Override> fakeOverrides(FakeScenario scenario) => [
+      serverProbeProvider.overrideWithValue(FakeServerProbe(scenario: scenario)),
+      appListProvider.overrideWithValue(const FakeAppList()),
+      // На заглушках сервер лучше ищется чаще, чтобы это было видно на показе.
+      managedTimingProvider
+          .overrideWithValue(const ManagedTiming(pickEvery: Duration(seconds: 8))),
       omniApiProvider.overrideWithValue(FakeOmniApi(scenario: scenario)),
       vpnChannelProvider.overrideWithValue(FakeVpnChannel(scenario: scenario)),
       installationKeysProvider.overrideWithValue(FakeInstallationKeys()),

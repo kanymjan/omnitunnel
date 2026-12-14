@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/nav.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import 'apps_screen.dart';
 
 /// Настройки: язык, смена режима, приватность, удаление данных (US-OT08).
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -106,6 +107,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
           const SizedBox(height: 24),
+          GlassCard(
+            key: const Key('auto-server-card'),
+            radius: 20,
+            padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
+            onTap: () => ref
+                .read(settingsProvider.notifier)
+                .setAutoServer(!ref.read(settingsProvider).autoServer),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_awesome_rounded,
+                    color: OtColors.accentLight),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.settingsAutoServer, style: OtType.bodyStrong),
+                      const SizedBox(height: 4),
+                      Text(l.settingsAutoServerBody, style: OtType.bodySmall),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Switch(
+                  key: const Key('auto-server-switch'),
+                  value: ref.watch(settingsProvider).autoServer,
+                  activeTrackColor: OtColors.accentBright,
+                  onChanged: (v) =>
+                      ref.read(settingsProvider.notifier).setAutoServer(v),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _LinkRow(
+            key: const Key('settings-apps'),
+            label:
+                '${l.settingsApps}: ${splitSummary(l, ref.watch(settingsProvider).split)}',
+            onTap: () => context.push(Routes.settingsApps),
+          ),
+          const SizedBox(height: 10),
           _LinkRow(label: l.settingsMode, onTap: () => context.go(Routes.home)),
           const SizedBox(height: 10),
           _LinkRow(
@@ -155,7 +197,7 @@ class _LangChip extends StatelessWidget {
 }
 
 class _LinkRow extends StatelessWidget {
-  const _LinkRow({required this.label, required this.onTap});
+  const _LinkRow({super.key, required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;

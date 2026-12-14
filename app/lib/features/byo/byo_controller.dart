@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../app/settings.dart';
 import '../../platform/byo_store.dart';
 import '../../platform/vpn_channel.dart';
 import '../../ui/failure_view.dart';
@@ -103,7 +104,8 @@ class ByoController extends AutoDisposeNotifier<ByoViewState> {
         );
         return;
       }
-      await _vpn.connect(TunnelRequest.byo());
+      await _vpn.connect(
+          TunnelRequest.byo(split: ref.read(settingsProvider).split));
     } finally {
       if (!_disposed) state = state.copyWith(busy: false);
     }

@@ -41,11 +41,12 @@ abstract interface class OmniApi {
   /// GET /nodes
   Future<List<NodeInfo>> getNodes();
 
-  /// POST /trials — идемпотентно.
-  Future<TrialInfo> createTrial({required String idempotencyKey});
+  /// POST /trials — идемпотентно. [nodeId] — сервер, выбранный приложением
+  /// (умный выбор); null — сервер выбирает бэкенд.
+  Future<TrialInfo> createTrial({required String idempotencyKey, String? nodeId});
 
-  /// POST /peers — идемпотентно.
-  Future<PeerInfo> createPeer({required String idempotencyKey});
+  /// POST /peers — идемпотентно. [nodeId] — как в [createTrial].
+  Future<PeerInfo> createPeer({required String idempotencyKey, String? nodeId});
 
   /// GET /trials/current. null — выдачи нет.
   Future<TrialInfo?> getCurrentTrial();
